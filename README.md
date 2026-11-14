@@ -86,48 +86,44 @@ docker compose logs
 
 ## Примеры curl-запросов
 
-Команды для Windows PowerShell (там нужно писать `curl.exe`).
+Команды для Linux/macOS (обычный `curl`, JSON в одинарных кавычках).
 
 Проверка работы:
 
 ```
-curl.exe http://localhost:8080/health
+curl http://localhost:8080/health
 ```
 
 Create:
 
 ```
-'{"model":"Xiaomi M365","batteryLevel":90,"status":"AVAILABLE","pricePerMinute":8.5}' | curl.exe -i -X POST http://localhost:8080/scooters -H "Content-Type: application/json" -d "@-"
+curl -i -X POST http://localhost:8080/scooters -H "Content-Type: application/json" -d '{"model":"Xiaomi M365","batteryLevel":90,"status":"AVAILABLE","pricePerMinute":8.5}'
 ```
 
 Read (все и один):
 
 ```
-curl.exe http://localhost:8080/scooters
-curl.exe http://localhost:8080/scooters/1
+curl http://localhost:8080/scooters
+curl http://localhost:8080/scooters/1
 ```
 
 Update:
 
 ```
-'{"model":"Xiaomi M365","batteryLevel":60,"status":"RENTED","pricePerMinute":8.5}' | curl.exe -i -X PUT http://localhost:8080/scooters/1 -H "Content-Type: application/json" -d "@-"
+curl -i -X PUT http://localhost:8080/scooters/1 -H "Content-Type: application/json" -d '{"model":"Xiaomi M365","batteryLevel":60,"status":"RENTED","pricePerMinute":8.5}'
 ```
 
 Delete:
 
 ```
-curl.exe -i -X DELETE http://localhost:8080/scooters/2
+curl -i -X DELETE http://localhost:8080/scooters/2
 ```
-
-Для Linux/macOS: `curl -X POST http://localhost:8080/scooters -H "Content-Type: application/json" -d '{"model":"Xiaomi M365","batteryLevel":90,"status":"AVAILABLE","pricePerMinute":8.5}'`
-
 ## Проверка сохранения данных после перезапуска
 
 1. Создать самокат (POST) и изменить его (PUT).
 2. Выполнить `docker compose down` (без `-v`).
 3. Выполнить `docker compose up -d`.
-4. Выполнить `curl.exe http://localhost:8080/scooters` - созданные данные на месте, потому что хранятся в volume `db_data`.
-
+4. Выполнить `curl http://localhost:8080/scooters` — созданные данные на месте, потому что хранятся в volume `db_data`.
 ## Результаты проверки
 
 `docker compose ps`:
