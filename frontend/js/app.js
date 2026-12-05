@@ -4,6 +4,9 @@ const API = "/api/scooters";
 const list = document.getElementById("scooterList");
 const form = document.getElementById("scooterForm");
 const message = document.getElementById("message");
+const rentalList = document.getElementById("rentalList");
+const rentalMessage = document.getElementById("rentalMessage");
+const paymentList = document.getElementById("paymentList");
 
 let scooters = [];
 
@@ -170,7 +173,138 @@ form.addEventListener("submit", async event => {
         }
 
         resetForm();
-        await loadScooters();
+        await async function loadRentals() {
+    try {
+        const rentals = await request("/api/rentals");
+        rentalList.replaceChildren();
+
+        if (rentals.length === 0) {
+            const empty = document.createElement("p");
+            empty.textContent = "Пока нет аренд.";
+            rentalList.appendChild(empty);
+            return;
+        }
+
+        rentals.forEach(rental => {
+            const card = document.createElement("article");
+            card.className = "rental-card";
+
+            const title = document.createElement("h3");
+            title.textContent = `Аренда №${rental.id}`;
+
+            const customer = document.createElement("p");
+            customer.textContent = `Клиент: ${rental.customerName}`;
+
+            const scooter = document.createElement("p");
+            scooter.textContent = `Самокат ID: ${rental.scooterId}`;
+
+            const state = document.createElement("p");
+            state.textContent = `Статус: ${rental.status}`;
+
+            card.append(title, customer, scooter, state);
+
+            if (rental.status === "FINISHED") {
+                const total = document.createElement("p");
+                total.textContent =
+                    `Длительность: ${rental.durationMinutes} мин. · Стоимость: ${rental.totalPrice} ₽`;
+                card.appendChild(total);
+            } else {
+                const finish = document.createElement("button");
+                finish.className = "rental-finish-button";
+                finish.textContent = "Завершить аренду";
+                finish.addEventListener("click", () => finishRental(rental.id));
+                card.appendChild(finish);
+            }
+
+            rentalList.appendChild(card);
+        });
+    } catch (error) {
+        rentalMessage.textContent = "Не удалось загрузить аренды.";
+        console.error(error);
+    }
+}
+
+async function loadPayments() {
+    try {
+        const payments = await request("/api/payments");
+        paymentList.replaceChildren();
+
+        if (payments.length === 0) {
+            const empty = document.createElement("p");
+            empty.textContent = "Платежей пока нет.";
+            paymentList.appendChild(empty);
+            return;
+        }
+
+        payments.forEach(payment => {
+            const card = document.createElement("article");
+            card.className = "payment-card";
+
+            const title = document.createElement("h3");
+            title.textContent = `Платёж №${payment.id}`;
+
+            const rental = document.createElement("p");
+            rental.textContent = `Аренда №: ${payment.rentalId}`;
+
+            const amount = document.createElement("p");
+            amount.textContent = `Сумма: ${Number(payment.amount).toFixed(2)} ₽`;
+
+            const status = document.createElement("p");
+            status.textContent = `Статус: ${payment.status} (демо)`;
+
+            card.append(title, rental, amount, status);
+            paymentList.appendChild(card);
+        });
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+document.getElementById("rentalForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const scooterId = Number(document.getElementById("rentalScooterId").value);
+    const customerName = document.getElementById("customerName").value.trim();
+
+    if (!Number.isInteger(scooterId) || scooterId < 1 || !customerName) {
+        rentalMessage.textContent = "Укажи корректный ID самоката и имя клиента.";
+        return;
+    }
+
+    try {
+        await request("/api/rentals", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scooterId, customerName })
+        });
+
+        rentalMessage.textContent = "Аренда успешно начата.";
+        event.target.reset();
+        await Promise.all([loadScooters(), loadRentals()]);
+    } catch (error) {
+        rentalMessage.textContent =
+            "Не удалось начать аренду. Проверь ID и доступность самоката.";
+        console.error(error);
+    }
+});
+
+async function finishRental(id) {
+    try {
+        await request(`/api/rentals/${id}/finish`, { method: "POST" });
+        rentalMessage.textContent = "Аренда завершена, платёж зарегистрирован.";
+        await Promise.all([loadScooters(), loadRentals(), loadPayments()]);
+    } catch (error) {
+        rentalMessage.textContent = "Не удалось завершить аренду.";
+        console.error(error);
+    }
+}
+
+document.getElementById("refreshPaymentsButton")
+    .addEventListener("click", loadPayments);
+
+loadScooters();
+loadRentals();
+loadPayments();
     } catch (error) {
         showMessage("Не удалось сохранить самокат.");
         console.error(error);
