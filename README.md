@@ -1,185 +1,195 @@
-# Scooter Rental
+# Scooter Rental — микросервисный учебный проект
 
-Учебный DevOps-проект: REST API и веб-интерфейс для управления парком электросамокатов.
+Учебный проект системы аренды электросамокатов. Архитектура состоит из трёх независимых backend-микросервисов, отдельного frontend и трёх баз данных PostgreSQL.
 
-Приложение написано на Java 17 с использованием Spring Boot 3.3.5. Данные хранятся в PostgreSQL 16. API, база данных и веб-интерфейс запускаются через Docker Compose.
+Проект использует Java 17, Spring Boot 3.3.5, Spring Data JPA, REST API, Docker и Docker Compose.
 
-## Возможности
+> Микросервисная версия разрабатывается в ветке `microservices-migration`. Основная ветка `main` пока сохраняет предыдущую монолитную версию.
 
-- Просмотр списка самокатов и информации о каждом из них.
-- Добавление, редактирование и удаление самокатов.
-- Отображение модели, уровня заряда батареи, статуса и цены за минуту.
-- Статистика парка: общее количество самокатов, доступные и находящиеся в аренде.
-- Проверка доступности API через health endpoint.
-- Сохранение данных PostgreSQL в Docker volume между перезапусками контейнеров.
+## Архитектура
 
-> Веб-интерфейс — панель управления парком. Отдельного пользовательского сценария аренды, авторизации и оплаты в проекте пока нет. Статус самоката можно менять при редактировании записи.
+- **Frontend** — статический сайт HTML/CSS/JavaScript. Nginx раздаёт сайт и перенаправляет API-запросы к нужному микросервису.
+- **Scooter Service** — каталог самокатов: создание, просмотр, изменение, удаление, резервирование и освобождение самоката.
+- **Rental Service** — создание и завершение аренды. При старте аренды обращается к Scooter Service, а при завершении рассчитывает стоимость и отправляет её в Payment Service.
+- **Payment Service** — сохраняет запись об оплате. В учебной версии статус `PAID` имитируется: реальные деньги не списываются.
+- **PostgreSQL** — у каждого backend-микросервиса собственная база данных. Сервисы не используют общие таблицы.
 
-## Технологии
+### Схема взаимодействия
 
-- Java 17
-- Spring Boot 3.3.5
-- Spring Web
-- Spring Data JPA / Hibernate
-- PostgreSQL 16
-- Maven
-- Docker и Docker Compose
-- HTML, CSS, JavaScript
+```text
+Browser
+   |
+   v
+Frontend (Nginx :8080)
+   |
+   +---- /api/scooters ---> Scooter Service (:8081) ---> scooter-db
+   |
+   +---- /api/rentals ----> Rental Service  (:8082) ---> rental-db
+                                |      |
+                                |      +---- REST ----> Payment Service (:8083) ---> payment-db
+                                |
+                                +---- REST ----> Scooter Service
+```
 
 ## Структура проекта
 
 ```text
 scooter_rental/
-├── src/
-│   └── main/
-│       ├── java/api/
-│       │   ├── ApiApplication.java
-│       │   ├── Scooter.java
-│       │   ├── ScooterController.java
-│       │   └── ScooterRepository.java
-│       └── resources/
-│           ├── static/
-│           │   ├── index.html
-│           │   ├── css/style.css
-│           │   └── js/app.js
-│           └── application.properties
-├── .dockerignore
-├── .gitignore
-├── Dockerfile
+├── frontend/
+│   ├── index.html
+│   ├── css/style.css
+│   ├── js/app.js
+│   ├── nginx.conf
+│   └── Dockerfile
+├── scooter-service/
+│   ├── src/main/java/api/
+│   ├── src/main/resources/application.properties
+│   ├── pom.xml
+│   └── Dockerfile
+├── rental-service/
+│   ├── src/main/java/api/
+│   ├── src/main/resources/application.properties
+│   ├── pom.xml
+│   └── Dockerfile
+├── payment-service/
+│   ├── src/main/java/api/
+│   ├── src/main/resources/application.properties
+│   ├── pom.xml
+│   └── Dockerfile
 ├── docker-compose.yml
-├── pom.xml
 └── README.md
 ```
 
-Папка `static` содержит веб-интерфейс. Spring Boot раздаёт его вместе с API — отдельный frontend-сервер не требуется.
+В корне пока также сохранены исходные файлы прежней версии (`src/`, корневые `pom.xml` и `Dockerfile`). Новый Docker Compose использует Dockerfile внутри каждой папки микросервиса и `frontend/Dockerfile`.
 
-## Архитектура и Docker
+## Технологии
 
-Docker Compose запускает два сервиса:
+- Java 17
+- Spring Boot 3.3.5
+- Spring Web / REST
+- Spring Data JPA / Hibernate
+- PostgreSQL 16
+- Maven
+- Docker Engine и Docker Compose
+- Nginx
+- HTML, CSS, JavaScript
 
-- **api** — Spring Boot-приложение, доступное на порту `8080`. Образ собирается из `Dockerfile` в два этапа: Maven собирает приложение, затем оно запускается в лёгком Java runtime-образе.
-- **db** — PostgreSQL 16. Данные хранятся в именованном volume `db_data`, смонтированном в `/var/lib/postgresql/data`.
-
-Сервисы подключены к сети `scooter-net`. API подключается к базе по имени сервиса `db`. Благодаря healthcheck и `depends_on: condition: service_healthy` API ожидает готовности PostgreSQL.
-
-Параметры подключения задаются переменными окружения в `docker-compose.yml`:
-
-| Переменная | Значение в Compose |
-|---|---|
-| `POSTGRES_HOST` | `db` |
-| `POSTGRES_DB` | `scooters` |
-| `POSTGRES_USER` | `postgres` |
-| `POSTGRES_PASSWORD` | `postgres` |
-
-Указанные учётные данные предназначены только для локального учебного запуска. Для публичного или production-развёртывания необходимо задать надёжный пароль и не хранить секреты в репозитории.
-
-## Запуск проекта в Linux
+## Запуск в Linux
 
 ### Требования
 
-- Linux (например, Ubuntu).
-- Git.
-- Установленные и запущенные Docker Engine и Docker Compose plugin.
-- Пользователь должен иметь право запускать Docker-команды. Если команда `docker` требует повышенных прав, используй `sudo` перед ней или настрой доступ к Docker для своего пользователя.
+Установленные Git, Docker Engine и Docker Compose plugin. У пользователя должны быть права на запуск Docker-команд.
 
-Проверить установку:
+Проверить инструменты:
 
 ```bash
+git --version
 docker --version
 docker compose version
-git --version
 ```
 
-### 1. Получить проект
+### 1. Получить ветку с микросервисами
 
-Если репозиторий ещё не скачан на компьютер:
+Если репозиторий ещё не скачан:
 
 ```bash
 git clone https://github.com/sosiska006/scooter_rental.git
 cd scooter_rental
+git switch --track origin/microservices-migration
 ```
 
-`git clone` скачивает репозиторий с GitHub, а `cd` переходит в папку проекта.
-
-Если проект уже есть на компьютере, перейди в его папку:
+Если проект уже клонирован:
 
 ```bash
 cd /путь/к/scooter_rental
+git fetch origin
+git switch microservices-migration
+git pull origin microservices-migration
 ```
 
-Чтобы получить последние изменения из GitHub в уже скачанный проект, выполни:
+`git fetch` получает сведения об удалённых ветках, `git switch` переключает рабочую копию на ветку миграции, а `git pull` загружает последние изменения этой ветки.
 
-```bash
-git pull origin main
-```
+Если Git сообщает о локальных изменениях, сначала проверь `git status` и сохрани свою работу. Не удаляй её командой сброса.
 
-Команда `git pull` загружает новые коммиты из ветки `main` и обновляет локальные файлы. Если у тебя есть собственные незакоммиченные изменения, сначала проверь их командой `git status` и сохрани или временно убери их, чтобы избежать конфликта.
+### 2. Собрать и запустить систему
 
-### 2. Собрать приложение и запустить контейнеры
-
-Находясь в корневой папке проекта (там, где лежит `docker-compose.yml`), выполни:
+В корневой папке проекта, рядом с `docker-compose.yml`, выполни:
 
 ```bash
 docker compose up --build -d
 ```
 
-- `up` создаёт и запускает сервисы приложения и базы данных.
-- `--build` собирает Docker-образ приложения из текущего локального исходного кода.
-- `-d` запускает контейнеры в фоновом режиме, не занимая терминал.
+- `up` создаёт и запускает контейнеры.
+- `--build` собирает образы из текущих Dockerfile.
+- `-d` запускает контейнеры в фоновом режиме.
 
-При первом запуске Docker скачает необходимые базовые образы и соберёт Java-приложение. Это может занять некоторое время.
+Compose запускает frontend, три backend-микросервиса и три PostgreSQL-контейнера.
 
-### 3. Проверить состояние контейнеров
+### 3. Проверить контейнеры
 
 ```bash
 docker compose ps
 ```
 
-Команда показывает состояние сервисов. Убедись, что контейнеры `api` и `db` запущены.
+Должны быть запущены контейнеры frontend, scooter-service, rental-service, payment-service и три базы данных.
 
-### 4. Проверить приложение
+### 4. Открыть сайт
 
-Проверить health endpoint из терминала:
-
-```bash
-curl http://localhost:8080/health
-```
-
-Ожидаемый ответ: `hello world)`.
-
-Получить список самокатов:
-
-```bash
-curl http://localhost:8080/scooters
-```
-
-### 5. Открыть сайт
-
-Открой браузер и перейди по адресу:
+Открой в браузере:
 
 **http://localhost:8080**
 
-При необходимости на Linux можно открыть адрес командой:
+На Linux можно открыть браузер из терминала:
 
 ```bash
 xdg-open http://localhost:8080
 ```
 
-### 6. Посмотреть логи, если что-то не работает
+### 5. Проверить микросервисы
 
-Логи обоих сервисов:
+Проверка health endpoints:
+
+```bash
+curl http://localhost:8081/health
+curl http://localhost:8082/health
+curl http://localhost:8083/health
+```
+
+Получить самокаты через frontend reverse proxy:
+
+```bash
+curl http://localhost:8080/api/scooters
+```
+
+Получить список аренд:
+
+```bash
+curl http://localhost:8082/rentals
+```
+
+Получить список платежей:
+
+```bash
+curl http://localhost:8083/payments
+```
+
+### 6. Посмотреть логи
+
+Все сервисы:
 
 ```bash
 docker compose logs -f
 ```
 
-Только логи Java-приложения:
+Логи одного микросервиса:
 
 ```bash
-docker compose logs -f api
+docker compose logs -f scooter-service
+docker compose logs -f rental-service
+docker compose logs -f payment-service
 ```
 
-Команда `-f` показывает новые записи в реальном времени. Для выхода нажми `Ctrl+C`; контейнеры при этом продолжат работать.
+Для выхода из просмотра логов нажми `Ctrl+C`. Контейнеры продолжат работать.
 
 ### 7. Остановить проект
 
@@ -187,113 +197,85 @@ docker compose logs -f api
 docker compose down
 ```
 
-Команда останавливает и удаляет контейнеры и сеть проекта. Именованный volume `db_data` с данными PostgreSQL остаётся, поэтому данные сохраняются.
+Команда останавливает и удаляет контейнеры и сеть, но сохраняет данные в Docker volumes.
 
-Чтобы снова запустить проект после остановки:
-
-```bash
-docker compose up -d
-```
-
-**Важно:** не используй `docker compose down -v`, если не хочешь удалить volume `db_data` вместе со всеми данными базы.
-
+**Не используй `docker compose down -v`, если хочешь сохранить базы данных.** Эта команда удалит volumes с данными самокатов, аренд и платежей.
 
 ## REST API
 
-Базовый адрес API: `http://localhost:8080`.
+### Scooter Service — порт 8081
 
 | Метод | Путь | Назначение |
 |---|---|---|
-| GET | `/health` | Проверка работы приложения |
-| GET | `/scooters` | Получить все самокаты |
-| GET | `/scooters/{id}` | Получить самокат по ID |
+| GET | `/health` | Проверка сервиса |
+| GET | `/scooters` | Список самокатов |
+| GET | `/scooters/{id}` | Самокат по ID |
 | POST | `/scooters` | Создать самокат |
-| PUT | `/scooters/{id}` | Обновить самокат |
+| PUT | `/scooters/{id}` | Изменить самокат |
 | DELETE | `/scooters/{id}` | Удалить самокат |
+| POST | `/internal/scooters/{id}/reserve` | Внутреннее резервирование |
+| POST | `/internal/scooters/{id}/release` | Внутреннее освобождение |
 
-### Модель Scooter
+### Rental Service — порт 8082
 
-| Поле | Тип | Описание |
+| Метод | Путь | Назначение |
 |---|---|---|
-| `id` | Long | Идентификатор, создаётся автоматически |
-| `model` | String | Модель самоката |
-| `batteryLevel` | int | Уровень заряда батареи в процентах |
-| `status` | String | Статус: `AVAILABLE` или `RENTED` |
-| `pricePerMinute` | double | Стоимость одной минуты аренды |
+| GET | `/health` | Проверка сервиса |
+| GET | `/rentals` | Список аренд |
+| GET | `/rentals/{id}` | Аренда по ID |
+| POST | `/rentals` | Начать аренду |
+| POST | `/rentals/{id}/finish` | Завершить аренду |
 
-### Примеры запросов
-
-Создать самокат:
+Пример начала аренды:
 
 ```bash
-curl -i -X POST http://localhost:8080/scooters \
+curl -X POST http://localhost:8082/rentals \
   -H "Content-Type: application/json" \
-  -d '{"model":"Xiaomi M365","batteryLevel":90,"status":"AVAILABLE","pricePerMinute":8.5}'
+  -d '{"scooterId":1,"customerName":"Ivan"}'
 ```
 
-Получить список:
+Для завершения аренды:
 
 ```bash
-curl http://localhost:8080/scooters
+curl -X POST http://localhost:8082/rentals/1/finish
 ```
 
-Получить самокат с ID 1:
+При старте Rental Service запрашивает информацию о самокате и резервирует его через Scooter Service. При завершении рассчитывает длительность и стоимость, создаёт запись в Payment Service и освобождает самокат.
+
+### Payment Service — порт 8083
+
+| Метод | Путь | Назначение |
+|---|---|---|
+| GET | `/health` | Проверка сервиса |
+| GET | `/payments` | Список платежей |
+| POST | `/payments` | Создать запись об оплате |
+
+Пример создания тестовой записи оплаты:
 
 ```bash
-curl http://localhost:8080/scooters/1
-```
-
-Обновить самокат с ID 1:
-
-```bash
-curl -i -X PUT http://localhost:8080/scooters/1 \
+curl -X POST http://localhost:8083/payments \
   -H "Content-Type: application/json" \
-  -d '{"model":"Xiaomi M365","batteryLevel":60,"status":"RENTED","pricePerMinute":8.5}'
+  -d '{"rentalId":1,"amount":25.50}'
 ```
 
-Удалить самокат с ID 1:
+В учебной реализации Payment Service записывает платёж со статусом `PAID`. Это демонстрация взаимодействия микросервисов, а не подключение к банку или реальное списание денег.
 
-```bash
-curl -i -X DELETE http://localhost:8080/scooters/1
-```
+## Базы данных и хранение данных
 
-Для POST и PUT передавай JSON со всеми полями самоката, кроме `id`.
+Каждый микросервис использует отдельный PostgreSQL-контейнер и отдельный Docker volume:
 
-## Остановка и удаление контейнеров
+| Сервис | База данных | Docker volume |
+|---|---|---|
+| Scooter Service | `scooters` | `scooter_data` |
+| Rental Service | `rentals` | `rental_data` |
+| Payment Service | `payments` | `payment_data` |
 
-Остановить контейнеры, не удаляя их:
+Так каждый сервис отвечает за собственные данные. Для локального учебного запуска используются тестовые учётные данные из `docker-compose.yml`; не используй их в публичном production-развёртывании.
 
-```bash
-docker compose stop
-```
+## Важные ограничения учебной версии
 
-Запустить остановленные контейнеры снова:
-
-```bash
-docker compose start
-```
-
-Остановить и удалить контейнеры и сеть:
-
-```bash
-docker compose down
-```
-
-Команда `docker compose down` **не удаляет** volume `db_data`, поэтому данные PostgreSQL сохраняются. После этого проект можно снова запустить командой `docker compose up -d`.
-
-> **Внимание:** `docker compose down -v` дополнительно удаляет volume `db_data` вместе со всеми данными базы. Используй эту команду только если действительно хочешь очистить базу данных.
-
-## Проверка сохранения данных
-
-1. Добавь самокат через сайт или POST-запрос.
-2. Выполни `docker compose down`.
-3. Снова запусти проект: `docker compose up -d`.
-4. Проверь список: `curl http://localhost:8080/scooters`.
-
-Запись должна сохраниться, поскольку PostgreSQL использует volume `db_data`.
-
-## Примечания
-
-- При изменении Java-кода или frontend-файлов пересобери и перезапусти приложение командой `docker compose up --build -d`.
-- Если порт `8080` уже занят, измени левую часть проброса портов в `docker-compose.yml` (например, `8081:8080`) и открывай сайт на соответствующем локальном порту.
-- В текущем проекте Hibernate использует настройку `ddl-auto=update` для обновления структуры таблиц при запуске приложения.
+- Платёж является имитацией: реальные деньги не списываются.
+- Авторизация пользователей не реализована.
+- Межсервисное взаимодействие выполняется синхронно через REST.
+- Распределённые транзакции и механизм повторной обработки запросов пока не реализованы.
+- Для полноценного production-развёртывания потребуются дополнительные механизмы безопасности, отказоустойчивости и идемпотентности.
