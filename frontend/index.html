@@ -97,6 +97,52 @@
         <div id="message" class="message" aria-live="polite"></div>
         <div id="scooterList" class="scooter-grid"></div>
     </section>
+
+    <section class="management">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">RENTAL MANAGEMENT</span>
+                <h2>Аренда самоката</h2>
+            </div>
+        </div>
+
+        <form id="rentalForm" class="form-card">
+            <h3>Начать аренду</h3>
+            <div class="form-grid">
+                <label>
+                    ID самоката
+                    <input id="rentalScooterId" type="number" min="1"
+                           placeholder="Например, 1" required>
+                </label>
+                <label>
+                    Имя клиента
+                    <input id="customerName" type="text"
+                           placeholder="Имя клиента" required>
+                </label>
+            </div>
+            <div class="form-actions">
+                <button class="primary-button" type="submit">
+                    Начать аренду
+                </button>
+            </div>
+        </form>
+
+        <div id="rentalMessage" class="message" aria-live="polite"></div>
+        <div id="rentalList" class="scooter-grid"></div>
+    </section>
+
+    <section class="management">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">PAYMENT HISTORY</span>
+                <h2>История платежей</h2>
+            </div>
+            <button class="refresh-button" id="refreshPaymentsButton">
+                ↻ Обновить
+            </button>
+        </div>
+        <div id="paymentList" class="scooter-grid"></div>
+    </section>
 </main>
 
 <footer>
