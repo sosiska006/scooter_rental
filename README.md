@@ -1,153 +1,224 @@
-# scooter_rental
+# Scooter Rental
 
-Учебный проект для изучения DevOps. Тема проекта: прокат самокатов.
+Учебный DevOps-проект: REST API и веб-интерфейс для управления парком электросамокатов.
 
-REST API на Java (Spring Boot) с базой данных PostgreSQL. Приложение и база запускаются одной командой через Docker Compose.
+Приложение написано на Java 17 с использованием Spring Boot 3.3.5. Данные хранятся в PostgreSQL 16. API, база данных и веб-интерфейс запускаются через Docker Compose.
 
-## Что внутри
+## Возможности
 
-| Файл | Назначение |
-|------|------------|
-| `src/main/java/api/` | исходный код API (сущность `Scooter`, репозиторий, контроллер) |
-| `src/main/resources/application.properties` | настройки подключения к БД (берутся из переменных окружения) |
-| `pom.xml` | зависимости и сборка (Maven) |
-| `Dockerfile` | сборка образа API (двухэтапная: `builder` и `runtime`) |
-| `docker-compose.yml` | описание сервисов `api` и `db` |
-| `.dockerignore`, `.gitignore` | исключают лишние файлы |
+- Просмотр списка самокатов и информации о каждом из них.
+- Добавление, редактирование и удаление самокатов.
+- Отображение модели, уровня заряда батареи, статуса и цены за минуту.
+- Статистика парка: общее количество самокатов, доступные и находящиеся в аренде.
+- Проверка доступности API через health endpoint.
+- Сохранение данных PostgreSQL в Docker volume между перезапусками контейнеров.
 
-## Архитектура
+> Веб-интерфейс — панель управления парком. Отдельного пользовательского сценария аренды, авторизации и оплаты в проекте пока нет. Статус самоката можно менять при редактировании записи.
 
-```
-API (api, порт 8080) -> PostgreSQL (db, postgres:16)
-```
+## Технологии
 
-- **api** - Java-приложение, собирается из `Dockerfile`.
-- **db** - PostgreSQL 16, данные хранятся в volume `db_data` (`/var/lib/postgresql/data`).
-- Сервисы находятся в общей сети `scooter-net`. API обращается к базе по имени сервиса `db`.
-- Настройки подключения передаются через `environment`.
-- `depends_on` с `service_healthy`: API стартует только после того, как база прошла healthcheck.
+- Java 17
+- Spring Boot 3.3.5
+- Spring Web
+- Spring Data JPA / Hibernate
+- PostgreSQL 16
+- Maven
+- Docker и Docker Compose
+- HTML, CSS, JavaScript
 
-## Сущность Scooter
+## Структура проекта
 
-| Поле | Тип | Описание |
-|------|-----|----------|
-| `id` | число | создаётся автоматически |
-| `model` | строка | модель самоката |
-| `batteryLevel` | число | заряд, % |
-| `status` | строка | `AVAILABLE` или `RENTED` |
-| `pricePerMinute` | число | цена за минуту |
-
-## API
-
-| Метод | Адрес | Действие |
-|-------|-------|----------|
-| GET | `/health` | проверка работы API |
-| GET | `/scooters` | список всех самокатов |
-| GET | `/scooters/{id}` | один самокат |
-| POST | `/scooters` | создать самокат |
-| PUT | `/scooters/{id}` | изменить самокат |
-| DELETE | `/scooters/{id}` | удалить самокат |
-
-## Запуск
-
-Нужен установленный Docker Desktop. Из корня проекта:
-
-```
-docker compose up --build
+```text
+scooter_rental/
+├── src/
+│   └── main/
+│       ├── java/api/
+│       │   ├── ApiApplication.java
+│       │   ├── Scooter.java
+│       │   ├── ScooterController.java
+│       │   └── ScooterRepository.java
+│       └── resources/
+│           ├── static/
+│           │   ├── index.html
+│           │   ├── css/style.css
+│           │   └── js/app.js
+│           └── application.properties
+├── .dockerignore
+├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
+├── pom.xml
+└── README.md
 ```
 
-Остановка (данные сохраняются):
+Папка `static` содержит веб-интерфейс. Spring Boot раздаёт его вместе с API — отдельный frontend-сервер не требуется.
 
+## Архитектура и Docker
+
+Docker Compose запускает два сервиса:
+
+- **api** — Spring Boot-приложение, доступное на порту `8080`. Образ собирается из `Dockerfile` в два этапа: Maven собирает приложение, затем оно запускается в лёгком Java runtime-образе.
+- **db** — PostgreSQL 16. Данные хранятся в именованном volume `db_data`, смонтированном в `/var/lib/postgresql/data`.
+
+Сервисы подключены к сети `scooter-net`. API подключается к базе по имени сервиса `db`. Благодаря healthcheck и `depends_on: condition: service_healthy` API ожидает готовности PostgreSQL.
+
+Параметры подключения задаются переменными окружения в `docker-compose.yml`:
+
+| Переменная | Значение в Compose |
+|---|---|
+| `POSTGRES_HOST` | `db` |
+| `POSTGRES_DB` | `scooters` |
+| `POSTGRES_USER` | `postgres` |
+| `POSTGRES_PASSWORD` | `postgres` |
+
+Указанные учётные данные предназначены только для локального учебного запуска. Для публичного или production-развёртывания необходимо задать надёжный пароль и не хранить секреты в репозитории.
+
+## Запуск проекта
+
+Необходим установленный и запущенный Docker Desktop (или Docker Engine с Docker Compose).
+
+Открой терминал в корневой папке проекта — там, где находятся `Dockerfile` и `docker-compose.yml`.
+
+### 1. Собрать образы и запустить контейнеры
+
+```bash
+docker compose up --build -d
 ```
-docker compose stop
-```
 
-Удаление контейнеров и сети (данные в volume сохраняются):
+- `up` создаёт и запускает сервисы.
+- `--build` собирает образ API из текущего исходного кода.
+- `-d` запускает контейнеры в фоновом режиме.
 
-```
-docker compose down
-```
+### 2. Проверить состояние контейнеров
 
-Внимание: `docker compose down -v` удаляет volume `db_data` вместе с данными.
-
-## Проверка
-
-Состояние сервисов:
-
-```
+```bash
 docker compose ps
 ```
 
-Логи:
+Убедись, что сервисы `api` и `db` запущены.
 
-```
-docker compose logs
-```
+### 3. Посмотреть логи при необходимости
 
-## Примеры curl-запросов
-
-Команды для Linux/macOS (обычный `curl`, JSON в одинарных кавычках).
-
-Проверка работы:
-
-```
-curl http://localhost:8080/health
+```bash
+docker compose logs -f
 ```
 
-Create:
+Команда показывает логи обоих сервисов в реальном времени. Для выхода нажми `Ctrl+C` — контейнеры продолжат работать.
 
-```
-curl -i -X POST http://localhost:8080/scooters -H "Content-Type: application/json" -d '{"model":"Xiaomi M365","batteryLevel":90,"status":"AVAILABLE","pricePerMinute":8.5}'
+Логи только API:
+
+```bash
+docker compose logs -f api
 ```
 
-Read (все и один):
+### 4. Открыть сайт
 
+Открой в браузере:
+
+**http://localhost:8080**
+
+Проверка API:
+
+**http://localhost:8080/health**
+
+Ожидаемый ответ health endpoint: `hello world)`.
+
+## REST API
+
+Базовый адрес API: `http://localhost:8080`.
+
+| Метод | Путь | Назначение |
+|---|---|---|
+| GET | `/health` | Проверка работы приложения |
+| GET | `/scooters` | Получить все самокаты |
+| GET | `/scooters/{id}` | Получить самокат по ID |
+| POST | `/scooters` | Создать самокат |
+| PUT | `/scooters/{id}` | Обновить самокат |
+| DELETE | `/scooters/{id}` | Удалить самокат |
+
+### Модель Scooter
+
+| Поле | Тип | Описание |
+|---|---|---|
+| `id` | Long | Идентификатор, создаётся автоматически |
+| `model` | String | Модель самоката |
+| `batteryLevel` | int | Уровень заряда батареи в процентах |
+| `status` | String | Статус: `AVAILABLE` или `RENTED` |
+| `pricePerMinute` | double | Стоимость одной минуты аренды |
+
+### Примеры запросов
+
+Создать самокат:
+
+```bash
+curl -i -X POST http://localhost:8080/scooters \
+  -H "Content-Type: application/json" \
+  -d '{"model":"Xiaomi M365","batteryLevel":90,"status":"AVAILABLE","pricePerMinute":8.5}'
 ```
+
+Получить список:
+
+```bash
 curl http://localhost:8080/scooters
+```
+
+Получить самокат с ID 1:
+
+```bash
 curl http://localhost:8080/scooters/1
 ```
 
-Update:
+Обновить самокат с ID 1:
 
-```
-curl -i -X PUT http://localhost:8080/scooters/1 -H "Content-Type: application/json" -d '{"model":"Xiaomi M365","batteryLevel":60,"status":"RENTED","pricePerMinute":8.5}'
-```
-
-Delete:
-
-```
-curl -i -X DELETE http://localhost:8080/scooters/2
-```
-## Проверка сохранения данных после перезапуска
-
-1. Создать самокат (POST) и изменить его (PUT).
-2. Выполнить `docker compose down` (без `-v`).
-3. Выполнить `docker compose up -d`.
-4. Выполнить `curl http://localhost:8080/scooters` — созданные данные на месте, потому что хранятся в volume `db_data`.
-## Результаты проверки
-
-`docker compose ps`:
-
-```
-(вставить вывод docker compose ps)
+```bash
+curl -i -X PUT http://localhost:8080/scooters/1 \
+  -H "Content-Type: application/json" \
+  -d '{"model":"Xiaomi M365","batteryLevel":60,"status":"RENTED","pricePerMinute":8.5}'
 ```
 
-CRUD-запросы:
+Удалить самокат с ID 1:
 
-```
-(вставить команды и ответы: POST, GET, PUT, DELETE)
-```
-
-Данные после перезапуска (`docker compose down` и `docker compose up`):
-
-```
-(вставить ответ GET /scooters после перезапуска)
+```bash
+curl -i -X DELETE http://localhost:8080/scooters/1
 ```
 
-`docker compose logs`:
+Для POST и PUT передавай JSON со всеми полями самоката, кроме `id`.
 
-```
-(вставить фрагмент логов api и db)
+## Остановка и удаление контейнеров
+
+Остановить контейнеры, не удаляя их:
+
+```bash
+docker compose stop
 ```
 
-добавление нового устройства
+Запустить остановленные контейнеры снова:
+
+```bash
+docker compose start
+```
+
+Остановить и удалить контейнеры и сеть:
+
+```bash
+docker compose down
+```
+
+Команда `docker compose down` **не удаляет** volume `db_data`, поэтому данные PostgreSQL сохраняются. После этого проект можно снова запустить командой `docker compose up -d`.
+
+> **Внимание:** `docker compose down -v` дополнительно удаляет volume `db_data` вместе со всеми данными базы. Используй эту команду только если действительно хочешь очистить базу данных.
+
+## Проверка сохранения данных
+
+1. Добавь самокат через сайт или POST-запрос.
+2. Выполни `docker compose down`.
+3. Снова запусти проект: `docker compose up -d`.
+4. Проверь список: `curl http://localhost:8080/scooters`.
+
+Запись должна сохраниться, поскольку PostgreSQL использует volume `db_data`.
+
+## Примечания
+
+- При изменении Java-кода или frontend-файлов пересобери и перезапусти приложение командой `docker compose up --build -d`.
+- Если порт `8080` уже занят, измени левую часть проброса портов в `docker-compose.yml` (например, `8081:8080`) и открывай сайт на соответствующем локальном порту.
+- В текущем проекте Hibernate использует настройку `ddl-auto=update` для обновления структуры таблиц при запуске приложения.
