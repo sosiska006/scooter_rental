@@ -1,0 +1,106 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCOOTER GO — Аренда самокатов</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/app.js" defer></script>
+</head>
+<body>
+<header class="header">
+    <a class="logo" href="/">⚡ SCOOTER GO</a>
+    <span class="header-label">Панель управления прокатом</span>
+</header>
+
+<main class="container">
+    <section class="hero">
+        <div>
+            <span class="eyebrow">ELECTRIC MOBILITY</span>
+            <h1>Твой город.<br>Твоя скорость.</h1>
+            <p>Управляй парком электросамокатов в одном месте.</p>
+        </div>
+        <div class="hero-icon">🛴</div>
+    </section>
+
+    <section class="stats">
+        <article class="stat-card">
+            <span>Всего самокатов</span>
+            <strong id="totalCount">0</strong>
+        </article>
+        <article class="stat-card">
+            <span>Доступно</span>
+            <strong id="availableCount">0</strong>
+        </article>
+        <article class="stat-card">
+            <span>В аренде</span>
+            <strong id="rentedCount">0</strong>
+        </article>
+    </section>
+
+    <section class="management">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">FLEET MANAGEMENT</span>
+                <h2>Наши самокаты</h2>
+            </div>
+            <button class="refresh-button" id="refreshButton">
+                ↻ Обновить
+            </button>
+        </div>
+
+        <form id="scooterForm" class="form-card">
+            <h3 id="formTitle">Добавить самокат</h3>
+
+            <input type="hidden" id="scooterId">
+
+            <div class="form-grid">
+                <label>
+                    Модель
+                    <input id="model" type="text"
+                           placeholder="Xiaomi Electric Scooter" required>
+                </label>
+
+                <label>
+                    Заряд батареи (%)
+                    <input id="batteryLevel" type="number"
+                           min="0" max="100" value="100" required>
+                </label>
+
+                <label>
+                    Цена за минуту (₽)
+                    <input id="pricePerMinute" type="number"
+                           min="0" step="0.01" placeholder="8.50" required>
+                </label>
+
+                <label>
+                    Статус
+                    <select id="status">
+                        <option value="AVAILABLE">Доступен</option>
+                        <option value="RENTED">В аренде</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="form-actions">
+                <button class="primary-button" type="submit" id="submitButton">
+                    + Добавить самокат
+                </button>
+                <button class="secondary-button hidden"
+                        type="button" id="cancelButton">
+                    Отмена
+                </button>
+            </div>
+        </form>
+
+        <div id="message" class="message" aria-live="polite"></div>
+        <div id="scooterList" class="scooter-grid"></div>
+    </section>
+</main>
+
+<footer>
+    SCOOTER GO © 2026 · Electric mobility
+</footer>
+</body>
+</html>
