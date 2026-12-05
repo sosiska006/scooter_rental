@@ -1,41 +1,121 @@
 services:
-  api:
-    build:
-      context: .
-      target: runtime
+  frontend:
+    build: ./frontend
+    container_name: scooter-frontend
     ports:
-      - "8080:8080"
-    environment:
-      - POSTGRES_HOST=db
-      - POSTGRES_DB=scooters
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      - "8080:80"
     depends_on:
-      db:
-        condition: service_healthy
-    networks:
-      - scooter-net
+      - scooter-service
+      - rental-service
+      - payment-service
+    restart: unless-stopped
 
-  db:
-    image: postgres:16
-    restart: always
+  scooter-service:
+    build: ./scooter-service
+    container_name: scooter-service
+    ports:
+      - "8081:8081"
     environment:
-      - POSTGRES_DB=scooters
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
+      SERVER_PORT: 8081
+      POSTGRES_HOST: scooter-db
+      POSTGRES_DB: scooters
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    depends_on:
+      scooter-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  scooter-db:
+    image: postgres:16
+    container_name: scooter-db
+    environment:
+      POSTGRES_DB: scooters
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
     volumes:
-      - db_data:/var/lib/postgresql/data
+      - scooter_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d scooters"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
       start_period: 10s
-    networks:
-      - scooter-net
+    restart: unless-stopped
+
+  rental-service:
+    build: ./rental-service
+    container_name: rental-service
+    ports:
+      - "8082:8082"
+    environment:
+      SERVER_PORT: 8082
+      POSTGRES_HOST: rental-db
+      POSTGRES_DB: rentals
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      SCOOTER_SERVICE_URL: http://scooter-service:8081
+      PAYMENT_SERVICE_URL: http://payment-service:8083
+    depends_on:
+      rental-db:
+        condition: service_healthy
+      scooter-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+    restart: unless-stopped
+
+  rental-db:
+    image: postgres:16
+    container_name: rental-db
+    environment:
+      POSTGRES_DB: rentals
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - rental_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rentals"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  payment-service:
+    build: ./payment-service
+    container_name: payment-service
+    ports:
+      - "8083:8083"
+    environment:
+      SERVER_PORT: 8083
+      POSTGRES_HOST: payment-db
+      POSTGRES_DB: payments
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    depends_on:
+      payment-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  payment-db:
+    image: postgres:16
+    container_name: payment-db
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - payment_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payments"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
 
 volumes:
-  db_data:
-
-networks:
-  scooter-net:
+  scooter_data:
+  rental_data:
+  payment_data:
