@@ -1,10 +1,10 @@
-
 const API = "/api/scooters";
 
 const list = document.getElementById("scooterList");
 const form = document.getElementById("scooterForm");
 const message = document.getElementById("message");
 const rentalList = document.getElementById("rentalList");
+const rentalForm = document.getElementById("rentalForm");
 const rentalMessage = document.getElementById("rentalMessage");
 const paymentList = document.getElementById("paymentList");
 
@@ -14,11 +14,11 @@ async function request(url, options = {}) {
     const response = await fetch(url, options);
 
     if (!response.ok) {
-        throw new Error(`Ошибка сервера: ${response.status}`);
+        const details = await response.text();
+        throw new Error(`HTTP ${response.status}: ${details}`);
     }
 
     if (response.status === 204) return null;
-
     return response.json();
 }
 
@@ -27,12 +27,9 @@ function showMessage(text) {
 }
 
 function updateStats() {
-    document.getElementById("totalCount").textContent =
-        scooters.length;
-
+    document.getElementById("totalCount").textContent = scooters.length;
     document.getElementById("availableCount").textContent =
         scooters.filter(s => s.status === "AVAILABLE").length;
-
     document.getElementById("rentedCount").textContent =
         scooters.filter(s => s.status === "RENTED").length;
 }
@@ -61,11 +58,7 @@ function renderScooters() {
         status.className = "status";
         status.textContent =
             scooter.status === "AVAILABLE" ? "Доступен" : "В аренде";
-
-        if (scooter.status === "RENTED") {
-            status.classList.add("rented");
-        }
-
+        if (scooter.status === "RENTED") status.classList.add("rented");
         top.append(title, status);
 
         const battery = document.createElement("div");
@@ -79,7 +72,6 @@ function renderScooters() {
 
         const batteryValue = document.createElement("strong");
         batteryValue.textContent = `${scooter.batteryLevel}%`;
-
         batteryInfo.append(batteryLabel, batteryValue);
 
         const track = document.createElement("div");
@@ -89,7 +81,6 @@ function renderScooters() {
         fill.className = "battery-fill";
         fill.style.width =
             `${Math.max(0, Math.min(100, scooter.batteryLevel))}%`;
-
         track.appendChild(fill);
         battery.append(batteryInfo, track);
 
@@ -118,7 +109,6 @@ function renderScooters() {
 
 async function loadScooters() {
     try {
-        showMessage("Загрузка...");
         scooters = await request(API);
         updateStats();
         renderScooters();
@@ -133,15 +123,10 @@ form.addEventListener("submit", async event => {
     event.preventDefault();
 
     const id = document.getElementById("scooterId").value;
-
     const scooter = {
         model: document.getElementById("model").value.trim(),
-        batteryLevel: Number(
-            document.getElementById("batteryLevel").value
-        ),
-        pricePerMinute: Number(
-            document.getElementById("pricePerMinute").value
-        ),
+        batteryLevel: Number(document.getElementById("batteryLevel").value),
+        pricePerMinute: Number(document.getElementById("pricePerMinute").value),
         status: document.getElementById("status").value
     };
 
@@ -173,7 +158,54 @@ form.addEventListener("submit", async event => {
         }
 
         resetForm();
-        await async function loadRentals() {
+        await loadScooters();
+    } catch (error) {
+        showMessage("Не удалось сохранить самокат.");
+        console.error("Ошибка сохранения самоката:", error);
+    }
+});
+
+function editScooter(id) {
+    const scooter = scooters.find(s => s.id === id);
+    if (!scooter) return;
+
+    document.getElementById("scooterId").value = scooter.id;
+    document.getElementById("model").value = scooter.model;
+    document.getElementById("batteryLevel").value = scooter.batteryLevel;
+    document.getElementById("pricePerMinute").value = scooter.pricePerMinute;
+    document.getElementById("status").value = scooter.status;
+
+    document.getElementById("formTitle").textContent = "Изменить самокат";
+    document.getElementById("submitButton").textContent = "Сохранить изменения";
+    document.getElementById("cancelButton").classList.remove("hidden");
+    form.scrollIntoView({ behavior: "smooth" });
+}
+
+async function deleteScooter(id) {
+    if (!confirm("Точно удалить этот самокат?")) return;
+
+    try {
+        await request(`${API}/${id}`, { method: "DELETE" });
+        showMessage("Самокат удалён.");
+        await loadScooters();
+    } catch (error) {
+        showMessage("Не удалось удалить самокат.");
+        console.error(error);
+    }
+}
+
+function resetForm() {
+    form.reset();
+    document.getElementById("scooterId").value = "";
+    document.getElementById("formTitle").textContent = "Добавить самокат";
+    document.getElementById("submitButton").textContent = "+ Добавить самокат";
+    document.getElementById("cancelButton").classList.add("hidden");
+}
+
+document.getElementById("cancelButton").addEventListener("click", resetForm);
+document.getElementById("refreshButton").addEventListener("click", loadScooters);
+
+async function loadRentals() {
     try {
         const rentals = await request("/api/rentals");
         rentalList.replaceChildren();
@@ -256,11 +288,11 @@ async function loadPayments() {
             paymentList.appendChild(card);
         });
     } catch (error) {
-        console.error(error);
+        console.error("Не удалось загрузить платежи:", error);
     }
 }
 
-document.getElementById("rentalForm").addEventListener("submit", async event => {
+rentalForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     const scooterId = Number(document.getElementById("rentalScooterId").value);
@@ -279,7 +311,7 @@ document.getElementById("rentalForm").addEventListener("submit", async event => 
         });
 
         rentalMessage.textContent = "Аренда успешно начата.";
-        event.target.reset();
+        rentalForm.reset();
         await Promise.all([loadScooters(), loadRentals()]);
     } catch (error) {
         rentalMessage.textContent =
@@ -305,62 +337,3 @@ document.getElementById("refreshPaymentsButton")
 loadScooters();
 loadRentals();
 loadPayments();
-    } catch (error) {
-        showMessage("Не удалось сохранить самокат.");
-        console.error(error);
-    }
-});
-
-function editScooter(id) {
-    const scooter = scooters.find(s => s.id === id);
-    if (!scooter) return;
-
-    document.getElementById("scooterId").value = scooter.id;
-    document.getElementById("model").value = scooter.model;
-    document.getElementById("batteryLevel").value =
-        scooter.batteryLevel;
-    document.getElementById("pricePerMinute").value =
-        scooter.pricePerMinute;
-    document.getElementById("status").value = scooter.status;
-
-    document.getElementById("formTitle").textContent =
-        "Изменить самокат";
-
-    document.getElementById("submitButton").textContent =
-        "Сохранить изменения";
-
-    document.getElementById("cancelButton").classList.remove("hidden");
-
-    form.scrollIntoView({ behavior: "smooth" });
-}
-
-async function deleteScooter(id) {
-    if (!confirm("Точно удалить этот самокат?")) return;
-
-    try {
-        await request(`${API}/${id}`, { method: "DELETE" });
-        showMessage("Самокат удалён.");
-        await loadScooters();
-    } catch (error) {
-        showMessage("Не удалось удалить самокат.");
-        console.error(error);
-    }
-}
-
-function resetForm() {
-    form.reset();
-    document.getElementById("scooterId").value = "";
-    document.getElementById("formTitle").textContent =
-        "Добавить самокат";
-    document.getElementById("submitButton").textContent =
-        "+ Добавить самокат";
-    document.getElementById("cancelButton").classList.add("hidden");
-}
-
-document.getElementById("cancelButton")
-    .addEventListener("click", resetForm);
-
-document.getElementById("refreshButton")
-    .addEventListener("click", loadScooters);
-
-loadScooters();
