@@ -330,3 +330,41 @@ footer {
         gap: 10px;
     }
 }
+
+
+.rental-card,
+.payment-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+}
+
+.rental-card p,
+.payment-card p {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 8px 0;
+}
+
+.rental-card strong,
+.payment-card strong {
+    color: var(--dark);
+}
+
+.rental-finish-button {
+    margin-top: 12px;
+    background: var(--green);
+    border: 0;
+    border-radius: 9px;
+    padding: 10px 14px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+@media (max-width: 650px) {
+    .rental-card,
+    .payment-card {
+        padding: 16px;
+    }
+}
